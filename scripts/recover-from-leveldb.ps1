@@ -49,9 +49,12 @@ function Get-JsonBlobs {
         }
       }
     }
-    if ($end -le $start) { break }
+    if ($end -le $start) {
+      $search = $hit + $Marker.Length
+      continue
+    }
     $blobs.Add(($Text.Substring($start, $end - $start + 1) -replace "`0", ""))
-    $search = $end
+    $search = $end + 1
   }
   return $blobs
 }
@@ -119,7 +122,9 @@ foreach ($file in $files) {
       if ($ListBlobs) {
         $names = ($parsed.PSObject.Properties | ForEach-Object {
             $sync = Format-Time (Get-Time $_.Value.lastSyncAt)
-            "$($_.Name.ToString().Substring(0,8)):cum=$($_.Value.cumulative.totalTokens) local=$($_.Value.local.totalTokens) sync=$sync"
+            $idPrefix = $_.Name.ToString()
+            $idPrefix = $idPrefix.Substring(0, [Math]::Min(8, $idPrefix.Length))
+            "${idPrefix}:cum=$($_.Value.cumulative.totalTokens) local=$($_.Value.local.totalTokens) sync=$sync"
           }) -join " | "
         Write-Output "OK      $($file.Name) $marker len=$($blob.Length) :: $names"
       }

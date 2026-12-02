@@ -74,8 +74,8 @@ Per-day records used by the 7-day chart are merged with a monotonic maximum for 
 ## Backup and restore
 
 The **Backup** button on the Total Usage page downloads a JSON file with the account list
-(including saved sessions and obfuscated passwords) and the whole local usage history; the
-same JSON is copied to the clipboard. **Restore** reads such a file back:
+(including saved sessions and obfuscated passwords) and the whole local usage history.
+**Restore** reads such a file back:
 
 - accounts are merged by id, keeping the newer record and never dropping a saved password;
 - local totals are merged with a per-field maximum, so restoring an older file can never

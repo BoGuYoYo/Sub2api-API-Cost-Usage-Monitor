@@ -519,7 +519,11 @@ export function syncAccountModelUsage(
       }
     }
 
+    // Only all-time drops indicate a relay wipe. Today's counters can drop when
+    // the relay's day rolls over in a different timezone than the local clock;
+    // recording that as an account-wide reset would falsely trigger 7d/30d carry-over.
     resetDetected =
+      range === "all" &&
       sameSeries &&
       !truncated &&
       (isResetDrop(prevSum.totalTokens, incomingSum.totalTokens, TOKEN_DROP_TOLERANCE) ||

@@ -137,6 +137,7 @@ export default function ModelRanking() {
     // Hydrate immediately from per-account offline snapshots so the screen
     // never flashes empty while live relays are being queried.
     const initialGroups: ModelUsageRankingRow[][] = [];
+    const initialServerTotals = emptyTotals();
     let latestOfflineSync = "";
     for (const account of accounts) {
       const offline = getAccountOfflineModelRanking(
@@ -147,6 +148,9 @@ export default function ModelRanking() {
       );
       if (offline) {
         initialGroups.push(offline.rows);
+        initialServerTotals.totalTokens += offline.serverTotals.totalTokens;
+        initialServerTotals.requests += offline.serverTotals.requests;
+        initialServerTotals.cost += offline.serverTotals.cost;
         if (offline.lastSyncAt > latestOfflineSync) {
           latestOfflineSync = offline.lastSyncAt;
         }
@@ -167,7 +171,7 @@ export default function ModelRanking() {
       setRankingRows(mergeModelUsageRankings(initialGroups));
       setTruncatedAccounts([]);
       setLiveCount(0);
-      setLiveServerTotals(emptyTotals());
+      setLiveServerTotals(initialServerTotals);
       setLastUpdate(latestOfflineSync ? new Date(latestOfflineSync) : null);
     } else {
       setRankingRows([]);
@@ -436,6 +440,13 @@ export default function ModelRanking() {
 
   useEffect(() => {
     void loadUsage();
+    const handleAccountsChanged = () => {
+      void loadUsage();
+    };
+    window.addEventListener("accounts-changed", handleAccountsChanged);
+    return () => {
+      window.removeEventListener("accounts-changed", handleAccountsChanged);
+    };
   }, [loadUsage]);
 
   const rows = useMemo(
@@ -762,7 +773,7 @@ export default function ModelRanking() {
                   <tbody className="divide-y divide-white/[0.06]">
                     {rows.map((row, index) => (
                       <tr
-                        key={row.model}
+                        key={row.isUnknown ? "__unknown_model__" : row.model}
                         className="group transition-colors hover:bg-white/[0.04]"
                       >
                         <td className="px-3 py-3">

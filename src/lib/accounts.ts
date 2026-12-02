@@ -248,6 +248,15 @@ export async function addAccount(input: AccountDraft): Promise<Account> {
   if (!password) throw new Error(t("error.enterPassword"));
 
   const baseUrl = normalizeApiBaseUrl(input.baseUrl);
+  const existingDuplicate = loadAccounts().find(
+    (item) =>
+      item.baseUrl.toLowerCase() === baseUrl.toLowerCase() &&
+      item.username.toLowerCase() === username.toLowerCase()
+  );
+  if (existingDuplicate) {
+    throw new Error(t("error.accountAlreadyExists", { name: existingDuplicate.name }));
+  }
+
   const data = await loginWithBaseUrl(baseUrl, username, password);
   if (!data.access_token) {
     throw new ApiError(t("error.loginNoToken"), 200);
@@ -331,13 +340,16 @@ export async function reloginAccount(
     throw new ApiError(t("error.loginNoToken"), 200);
   }
 
+  const storedPassword = rememberPassword ? obfuscateSecret(secret) : "";
   const updated = updateAccountSession(id, data, {
-    password: rememberPassword ? obfuscateSecret(secret) : undefined,
-    autoRelogin: rememberPassword && !!obfuscateSecret(secret),
+    password: storedPassword || undefined,
+    autoRelogin: storedPassword.length > 0,
   });
   if (!updated) throw new Error(t("error.sessionUpdateFailed"));
-  setActiveAccountId(id);
-  applyGlobalSession(updated);
+  if (!getActiveAccountId()) {
+    setActiveAccountId(id);
+    applyGlobalSession(updated);
+  }
   window.dispatchEvent(new Event("auth-changed"));
   notifyAccountsChanged();
   return updated;
@@ -467,6 +479,16 @@ export function getAccountRequestContext(account: Account): {
   return { baseUrl: account.baseUrl, apiKey: account.accessToken };
 }
 
+async function withAccountLock<T>(
+  lockName: string,
+  run: () => Promise<T>
+): Promise<T> {
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    return navigator.locks.request(lockName, run);
+  }
+  return run();
+}
+
 /** Try to refresh an account token; returns the updated account or null. */
 export async function refreshAccountToken(
   account: Account
@@ -478,13 +500,27 @@ export async function refreshAccountToken(
 
   const attempt = (async (): Promise<Account | null> => {
     try {
-      const data = await refreshAccountSession(
-        account.refreshToken,
-        account.accessToken,
-        account.baseUrl
-      );
-      if (!data.access_token) return null;
-      return updateAccountSession(account.id, data);
+      return await withAccountLock(`sub2api-account-refresh-${account.id}`, async () => {
+        // Another window (main vs floating widget) may have already renewed this session.
+        const latest = loadAccounts().find((item) => item.id === account.id);
+        if (
+          latest &&
+          latest.accessToken !== account.accessToken &&
+          isSessionUsable(latest)
+        ) {
+          return latest;
+        }
+        const target = latest ?? account;
+        if (!target.refreshToken) return null;
+
+        const data = await refreshAccountSession(
+          target.refreshToken,
+          target.accessToken,
+          target.baseUrl
+        );
+        if (!data.access_token) return null;
+        return updateAccountSession(target.id, data);
+      });
     } catch {
       return null;
     }
@@ -541,6 +577,7 @@ export function sessionRenewalHelp(account: Account): string {
  */
 const AUTO_LOGIN_SUCCESS_COOLDOWN_MS = 30_000;
 const AUTO_LOGIN_FAILURE_COOLDOWN_MS = 300_000;
+const AUTO_LOGIN_NETWORK_COOLDOWN_MS = 15_000;
 
 const autoLoginCooldownUntil = new Map<string, number>();
 const autoLoginInFlight = new Map<string, Promise<Account>>();
@@ -567,18 +604,28 @@ async function autoLoginWithPassword(
     return inFlight.catch(() => null);
   }
 
-  const attempt = (async () => {
-    const data = await loginWithBaseUrl(account.baseUrl, account.username, secret);
+  const attempt = withAccountLock(`sub2api-account-autologin-${account.id}`, async () => {
+    const latest = loadAccounts().find((item) => item.id === account.id);
+    if (
+      latest &&
+      latest.accessToken !== account.accessToken &&
+      isSessionUsable(latest)
+    ) {
+      return latest;
+    }
+    const target = latest ?? account;
+    const latestSecret = revealSecret(target.password) || secret;
+    const data = await loginWithBaseUrl(target.baseUrl, target.username, latestSecret);
     if (!data.access_token) {
       throw new ApiError(t("error.loginNoToken"), 200);
     }
-    const updated = updateAccountSession(account.id, data, {
+    const updated = updateAccountSession(target.id, data, {
       lastAutoLoginAt: new Date().toISOString(),
     });
     if (!updated) throw new Error(t("error.sessionUpdateFailed"));
     notifyAccountsChanged();
     return updated;
-  })();
+  });
 
   autoLoginInFlight.set(account.id, attempt);
   try {
@@ -589,9 +636,14 @@ async function autoLoginWithPassword(
     );
     return updated;
   } catch (error: unknown) {
+    const isAuthFailure =
+      error instanceof ApiError && (error.status === 401 || error.status === 400);
     autoLoginCooldownUntil.set(
       account.id,
-      Date.now() + AUTO_LOGIN_FAILURE_COOLDOWN_MS
+      Date.now() +
+        (isAuthFailure
+          ? AUTO_LOGIN_FAILURE_COOLDOWN_MS
+          : AUTO_LOGIN_NETWORK_COOLDOWN_MS)
     );
     throw error;
   } finally {
@@ -635,9 +687,9 @@ export async function ensureAccountSession(
     } catch (error: unknown) {
       if (
         !(error instanceof ApiError) ||
-        (error.status !== 401 && error.status !== 400 && error.status !== undefined)
+        (error.status !== 401 && error.status !== 400)
       ) {
-        // Connection problems and relay errors surface as-is.
+        // Connection problems (status === undefined) and relay errors surface as-is.
         throw error;
       }
       throw new ApiError(

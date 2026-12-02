@@ -209,12 +209,8 @@ const MESSAGES = {
     zh: "从备份文件恢复账户与用量历史",
   },
   "usage.backupDone": {
-    en: "Backup downloaded and copied to the clipboard (accounts + local usage history).",
-    zh: "备份已下载并复制到剪贴板（账户 + 本地用量历史）。",
-  },
-  "usage.backupDoneNoClipboard": {
-    en: "Backup downloaded. Clipboard copy is unavailable in this window.",
-    zh: "备份已下载。当前窗口不支持复制到剪贴板。",
+    en: "Backup downloaded (accounts + local usage history).",
+    zh: "备份已下载（账户 + 本地用量历史）。",
   },
   "usage.noDataYet": {
     en: "{count} enabled account(s) have no saved data yet.",
@@ -440,6 +436,10 @@ const MESSAGES = {
 
   // --------------------------------------------------------- session / api errors
   "error.accountNoLongerExists": { en: "Account no longer exists.", zh: "该账户已不存在。" },
+  "error.accountAlreadyExists": {
+    en: "This account is already added as \"{name}\".",
+    zh: "该账户已添加（显示名称：“{name}”）。",
+  },
   "error.noSavedSession": {
     en: "This account has no saved session.",
     zh: "该账户没有已保存的会话。",
@@ -567,6 +567,19 @@ function detectLocale(): Locale {
 }
 
 let currentLocale: Locale = detectLocale();
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== LOCALE_STORAGE_KEY) return;
+    const next = event.newValue === "zh" || event.newValue === "en"
+      ? event.newValue
+      : detectLocale();
+    if (next !== currentLocale) {
+      currentLocale = next;
+      for (const listener of listeners) listener();
+    }
+  });
+}
 
 export function getLocale(): Locale {
   return currentLocale;

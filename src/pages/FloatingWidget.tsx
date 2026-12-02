@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Pin, PinOff, Zap, DollarSign } from "lucide-react";
 import TitleBar from "../components/TitleBar";
@@ -28,16 +28,28 @@ function formatCost(value: unknown): string {
 export default function FloatingWidget() {
   const { t } = useI18n();
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [accountName, setAccountName] = useState<string>(
+    () => getActiveAccount()?.name ?? ""
+  );
   const [alwaysOnTop, setAlwaysOnTop] = useState(
     () => localStorage.getItem("floating_always_on_top") !== "false"
   );
+  const generation = useRef(0);
 
   useEffect(() => {
     let disposed = false;
 
     async function loadStats() {
+      const requestGeneration = ++generation.current;
       const account = getActiveAccount();
-      if (!account) return;
+      if (!account) {
+        if (!disposed) {
+          setAccountName("");
+          setStats(null);
+        }
+        return;
+      }
+      if (!disposed) setAccountName(account.name);
       const syncDate = new Date();
       try {
         // The widget renews the session too, so a long-running widget keeps
@@ -46,17 +58,31 @@ export default function FloatingWidget() {
           fetchAccountDashboardStats(context)
         );
         syncAccountStats(account.id, result.value, syncDate);
-        if (!disposed) setStats(result.value);
+        if (!disposed && requestGeneration === generation.current) {
+          setStats(result.value);
+        }
       } catch {
         // The main window handles expired sessions; keep the widget stable.
       }
     }
 
-    loadStats();
-    const interval = setInterval(loadStats, 60_000);
+    function handleStorage(event: StorageEvent) {
+      if (
+        event.key === "sub2api_active_account_id" ||
+        event.key === "sub2api_accounts_v3"
+      ) {
+        setStats(null);
+        void loadStats();
+      }
+    }
+
+    void loadStats();
+    const interval = setInterval(() => void loadStats(), 60_000);
+    window.addEventListener("storage", handleStorage);
     return () => {
       disposed = true;
       clearInterval(interval);
+      window.removeEventListener("storage", handleStorage);
     };
   }, []);
 
@@ -75,14 +101,16 @@ export default function FloatingWidget() {
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-white/[0.14] bg-[#191735]/95 text-white shadow-2xl">
       <div className="absolute inset-0 bg-gradient-to-br from-[#262152] via-[#302b63] to-[#17152f]" />
       <div className="relative z-10">
-        <TitleBar />
+        <TitleBar hideMinimize />
       </div>
 
       <div className="relative z-10 flex flex-1 flex-col justify-between p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/45">
-            {t("widget.snapshot")}
-          </span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="block truncate text-[10px] font-medium uppercase tracking-[0.18em] text-white/45">
+              {accountName ? `${t("widget.snapshot")} · ${accountName}` : t("widget.snapshot")}
+            </span>
+          </div>
           <button
             type="button"
             aria-label={

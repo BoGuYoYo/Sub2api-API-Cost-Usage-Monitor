@@ -6,9 +6,14 @@ import { useI18n } from "../lib/use-i18n";
 interface TitleBarProps {
   onSettings?: () => void;
   solid?: boolean;
+  hideMinimize?: boolean;
 }
 
-export default function TitleBar({ onSettings, solid = false }: TitleBarProps) {
+export default function TitleBar({
+  onSettings,
+  solid = false,
+  hideMinimize = false,
+}: TitleBarProps) {
   const { t } = useI18n();
 
   async function handleDragStart(event: MouseEvent<HTMLDivElement>) {
@@ -51,19 +56,21 @@ export default function TitleBar({ onSettings, solid = false }: TitleBarProps) {
             <Settings size={14} />
           </button>
         )}
-        <button
-          type="button"
-          aria-label={t("title.hide")}
-          title={t("title.hide")}
-          onClick={async () => {
-            try {
-              await getCurrentWindow().hide();
-            } catch {}
-          }}
-          className="flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10 text-white/40 hover:text-white/80 transition-colors"
-        >
-          <Minus size={14} />
-        </button>
+        {!hideMinimize && (
+          <button
+            type="button"
+            aria-label={t("title.hide")}
+            title={t("title.hide")}
+            onClick={async () => {
+              try {
+                await getCurrentWindow().hide();
+              } catch {}
+            }}
+            className="flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10 text-white/40 hover:text-white/80 transition-colors"
+          >
+            <Minus size={14} />
+          </button>
+        )}
         <button
           type="button"
           aria-label={t("title.closeWindow")}

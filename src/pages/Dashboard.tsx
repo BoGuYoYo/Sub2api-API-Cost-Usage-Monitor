@@ -52,6 +52,7 @@ interface LocalTotals {
   totalTokens: number;
   totalRequests: number;
   totalCost: number;
+  serverTokens: number;
 }
 
 function readLocalTotals(accountId: string | null): LocalTotals {
@@ -59,10 +60,12 @@ function readLocalTotals(accountId: string | null): LocalTotals {
     ? getAccountSnapshot(accountId)
     : null;
   const local = getLocalCumulative(snapshot);
+  const server = getServerCumulative(snapshot);
   return {
     totalTokens: local.totalTokens,
     totalRequests: local.totalRequests,
     totalCost: local.totalCost,
+    serverTokens: server.totalTokens,
   };
 }
 
@@ -184,16 +187,45 @@ function RecentUsage({ records, loading }: RecentUsageProps) {
 
 
 interface AccountSwitcherProps {
+  currentId: string | null;
   currentName: string;
   accounts: Array<{ id: string; name: string; username: string }>;
   onSwitch: (id: string) => void;
 }
 
-function AccountSwitcher({ currentName, accounts, onSwitch }: AccountSwitcherProps) {
+function AccountSwitcher({
+  currentId,
+  currentName,
+  accounts,
+  onSwitch,
+}: AccountSwitcherProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -216,7 +248,7 @@ function AccountSwitcher({ currentName, accounts, onSwitch }: AccountSwitcherPro
               key={account.id}
               type="button"
               role="option"
-              aria-selected={account.name === currentName}
+              aria-selected={account.id === currentId}
               onClick={() => {
                 setOpen(false);
                 onSwitch(account.id);
@@ -248,6 +280,9 @@ export default function Dashboard() {
   const [resetNotice, setResetNotice] = useState<ResetNotice | null>(() =>
     readResetNotice(getActiveAccountId())
   );
+  const [activeAccountId, setActiveAccountId] = useState<string | null>(() =>
+    getActiveAccountId()
+  );
   const [activeAccountName, setActiveAccountName] = useState<string>(() => {
     const account = getActiveAccount();
     return account ? account.name : "";
@@ -273,6 +308,7 @@ export default function Dashboard() {
       }))
     );
     const active = getActiveAccount();
+    setActiveAccountId(active ? active.id : null);
     setActiveAccountName(active ? active.name : "");
     setLocalTotals(readLocalTotals(active ? active.id : null));
     setResetNotice(readResetNotice(active ? active.id : null));
@@ -322,7 +358,7 @@ export default function Dashboard() {
         );
       }
       if (recentResult.status === "fulfilled") {
-        recordUsageForAccount(account.id, recentResult.value.value);
+        recordUsageForAccount(account.id, recentResult.value.value, syncDate);
         if (isCurrentRequest) setRecentUsage(recentResult.value.value);
         updated = true;
       }
@@ -415,6 +451,7 @@ export default function Dashboard() {
         </div>
         <div className="flex items-center gap-2">
           <AccountSwitcher
+            currentId={activeAccountId}
             currentName={activeAccountName || t("dashboard.noAccount")}
             accounts={accountList}
             onSwitch={(id) => void handleSwitchAccount(id)}
@@ -480,7 +517,7 @@ export default function Dashboard() {
           sublabel={
             localTotals.totalTokens > 0
               ? t("dashboard.localHistory", {
-                  value: formatNumber(stats ? stats.total_tokens : 0),
+                  value: formatNumber(stats ? stats.total_tokens : localTotals.serverTokens),
                 })
               : undefined
           }

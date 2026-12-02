@@ -140,6 +140,22 @@ const staleSync = syncAccountStats(
 check("stale baseline is ignored", staleSync.snapshot.cumulative.totalTokens, 110);
 check("stale sync does not inflate local history", staleSync.snapshot.local.totalTokens, 110);
 
+console.log("slower recordUsageForAccount calls do not block newer stats syncs");
+storage.clear();
+syncAccountStats("acc-overlap", stats(100, 1, 0.1), new Date("2026-11-19T10:00:00.000Z"));
+recordUsageForAccount(
+  "acc-overlap",
+  [{ id: 1, created_at: "2026-11-19", total_tokens: 100 }],
+  new Date("2026-11-19T10:00:05.000Z")
+);
+const overlappingStats = syncAccountStats(
+  "acc-overlap",
+  stats(150, 2, 0.15),
+  new Date("2026-11-19T10:00:02.000Z")
+);
+check("overlapping stats sync is still accepted", overlappingStats.deltaTokens, 50);
+check("local total reflects overlapping stats sync", getAccountSnapshot("acc-overlap")?.local.totalTokens, 150);
+
 console.log("snapshot merging never loses the larger history");
 const merged = mergeAccountSnapshot(
   {
@@ -201,9 +217,14 @@ check("legacy snapshot stays seeded", getAccountSnapshot("acc-legacy")?.seeded, 
 
 console.log("saved passwords round-trip and reject tampering");
 const sealed = obfuscateSecret("hunter2");
+const sealedAgain = obfuscateSecret("hunter2");
 check("ciphertext does not contain the password", sealed.includes("hunter2"), false);
+check("per-secret salt produces distinct ciphertexts", sealed !== sealedAgain, true);
 check("password round-trips", revealSecret(sealed), "hunter2");
+check("second ciphertext also round-trips", revealSecret(sealedAgain), "hunter2");
 check("recognised as recoverable", hasRecoverableSecret(sealed), true);
+check("raw plaintext is rejected by revealSecret", revealSecret("hunter2"), "");
+check("raw plaintext is not recoverable", hasRecoverableSecret("hunter2"), false);
 check("tampered payload is rejected", revealSecret(`${sealed}AAA`), "");
 check("empty secret stays empty", obfuscateSecret(""), "");
 
@@ -317,9 +338,10 @@ check(
   9000
 );
 
-console.log("a fresh install adopts the backup's device key");
+console.log("a fresh install adopts the backup's device key even if an empty key was pre-generated");
 console.log(`  (backup payload from ${createBackup().accounts.length} local account(s))`);
 storage.clear();
+storage.setItem("sub2api_device_key", "unused-fresh-device-key");
 const freshSummary = importBackup(backupJson);
 check("account restored on a clean install", freshSummary.accountsAdded, 1);
 check("password usable after restore", freshSummary.passwordsRestored, 1);

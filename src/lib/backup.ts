@@ -9,14 +9,15 @@
  * maximum.
  */
 import {
+  getActiveAccountId,
   loadAccounts,
   saveAccounts,
+  setActiveAccountId,
   type Account,
 } from "./accounts";
 import { t } from "./i18n";
 import {
   getDeviceKey,
-  hasDeviceKey,
   hasRecoverableSecret,
   setDeviceKey,
 } from "./secret-store";
@@ -216,9 +217,10 @@ export function importBackup(json: string): ImportSummary {
   const incomingAccounts = backup.accounts.filter(isAccount);
   const currentAccounts = loadAccounts();
 
-  // Adopt the backup's device key only on a fresh installation; otherwise the
-  // existing key must stay or every locally saved password would break.
-  if (backup.deviceKey && !hasDeviceKey() && currentAccounts.length === 0) {
+  // Adopt the backup's device key when no accounts exist yet on this machine
+  // (even if a key was pre-generated earlier); otherwise keep the existing key
+  // so locally saved passwords stay readable.
+  if (backup.deviceKey && currentAccounts.length === 0) {
     setDeviceKey(backup.deviceKey);
   }
 
@@ -243,7 +245,15 @@ export function importBackup(json: string): ImportSummary {
   }
 
   if (incomingAccounts.length > 0) {
-    saveAccounts([...byId.values()]);
+    const mergedList = [...byId.values()];
+    if (
+      !getActiveAccountId() &&
+      backup.activeAccountId &&
+      byId.has(backup.activeAccountId)
+    ) {
+      setActiveAccountId(backup.activeAccountId);
+    }
+    saveAccounts(mergedList);
   }
 
   const mergedSnapshots = mergeSnapshotMaps(loadAllSnapshots(), backup.snapshots);

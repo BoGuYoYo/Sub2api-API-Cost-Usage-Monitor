@@ -60,8 +60,10 @@ export interface ResetRecord {
 
 export interface AccountUsageSnapshot {
   accountId: string;
-  /** ISO timestamp of the last successful sync. */
+  /** ISO timestamp of the last successful sync (stats or usage records). */
   lastSyncAt: string;
+  /** ISO timestamp of the last successful dashboard stats sync (guards baseline ordering). */
+  statsSyncAt?: string;
   /** Last fetch error (relay unreachable / auth failed), when present. */
   lastError?: string;
   /** Local, monotonically increasing all-time totals. The headline numbers. */
@@ -259,9 +261,12 @@ export function syncAccountStats(
   const base = existing ?? emptySnapshot(accountId, syncDate);
   const syncTimestamp = syncDate.toISOString();
 
-  // A slower request can finish after a newer request and otherwise move the
-  // relay baseline backwards, causing the next sync to double-count usage.
-  if (base.lastSyncAt && base.lastSyncAt > syncTimestamp) {
+  // A slower stats request can finish after a newer stats request and otherwise
+  // move the relay baseline backwards, causing the next sync to double-count usage.
+  // Compare against statsSyncAt (falling back to lastSyncAt for older snapshots)
+  // so slower per-day record fetches cannot advance the stats guard.
+  const previousStatsSyncAt = base.statsSyncAt ?? (base.seeded ? base.lastSyncAt : "");
+  if (previousStatsSyncAt && previousStatsSyncAt > syncTimestamp) {
     return {
       snapshot: base,
       deltaTokens: 0,
@@ -320,7 +325,11 @@ export function syncAccountStats(
   const next: AccountUsageSnapshot = {
     ...base,
     accountId,
-    lastSyncAt: syncTimestamp,
+    lastSyncAt:
+      base.lastSyncAt && base.lastSyncAt > syncTimestamp
+        ? base.lastSyncAt
+        : syncTimestamp,
+    statsSyncAt: syncTimestamp,
     lastError: undefined,
     local,
     cumulative: server,
@@ -571,8 +580,8 @@ export function mergeAccountSnapshot(
   const currentServer = normalizeCumulative(current.cumulative);
   const incomingServer = normalizeCumulative(incoming.cumulative);
 
-  const currentSync = current.lastSyncAt ?? "";
-  const incomingSync = incoming.lastSyncAt ?? "";
+  const currentSync = current.statsSyncAt ?? current.lastSyncAt ?? "";
+  const incomingSync = incoming.statsSyncAt ?? incoming.lastSyncAt ?? "";
   const sameMoment = currentSync === incomingSync;
   const incomingIsNewer = incomingSync > currentSync;
   const pickBaseline = (a: number, b: number) =>
@@ -590,11 +599,18 @@ export function mergeAccountSnapshot(
       ? incomingReset
       : currentReset;
 
-  const newerLastSync = incomingIsNewer ? incoming.lastSyncAt : current.lastSyncAt;
+  const newerLastSync =
+    (incoming.lastSyncAt ?? "") > (current.lastSyncAt ?? "")
+      ? incoming.lastSyncAt
+      : current.lastSyncAt;
+  const newerStatsSync = incomingIsNewer
+    ? (incoming.statsSyncAt ?? incoming.lastSyncAt)
+    : (current.statsSyncAt ?? current.lastSyncAt);
 
   return {
     accountId: current.accountId || incoming.accountId,
     lastSyncAt: newerLastSync,
+    statsSyncAt: newerStatsSync || undefined,
     lastError: current.lastError ?? incoming.lastError,
     local: {
       totalTokens: pickHigher(currentLocal.totalTokens, incomingLocal.totalTokens),

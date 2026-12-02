@@ -305,6 +305,21 @@ syncAccountModelUsage(
 check("today snapshot available on same day", getAccountOfflineModelRanking("acc-today", "today", "Unknown model", syncDay2)?.rows[0]?.totalTokens, 400);
 check("yesterday's today snapshot is not shown on a new day", getAccountOfflineModelRanking("acc-today", "today", "Unknown model", syncDay3), null);
 
+console.log("today drop keeps local today total without writing an account-wide reset");
+const todayAfterDrop = syncAccountModelUsage(
+  "acc-today",
+  "today",
+  aggregateDashboardModelUsage(
+    [{ model: "gemini-4-hydrogen", requests: 1, total_tokens: 50, actual_cost: 0.005 }],
+    "Unknown model"
+  ),
+  "Unknown model",
+  { syncDate: new Date("2026-11-24T12:00:00.000Z") }
+);
+check("today drop does not flag account-wide reset", todayAfterDrop.resetDetected, false);
+check("today drop does not write snapshot lastReset", todayAfterDrop.snapshot.lastReset, undefined);
+check("today local total stays monotonic", todayAfterDrop.rows[0]?.totalTokens, 400);
+
 console.log("model snapshot merging keeps larger local history and newest baseline");
 const mergedModelSnap = mergeAccountModelSnapshot(
   getAccountModelSnapshot("acc-model-1") ?? undefined,

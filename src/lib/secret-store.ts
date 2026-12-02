@@ -14,7 +14,9 @@
  */
 
 const DEVICE_KEY_STORAGE_KEY = "sub2api_device_key";
-const OBFUSCATION_PREFIX = "enc:v1:";
+const OBFUSCATION_PREFIX_V1 = "enc:v1:";
+const OBFUSCATION_PREFIX_V2 = "enc:v2:";
+const SALT_LENGTH = 8;
 const CHECKSUM_LENGTH = 4;
 
 function toBase64(bytes: Uint8Array): string {
@@ -128,8 +130,32 @@ function matchesChecksum(plain: Uint8Array): boolean {
   return true;
 }
 
+function createSalt(): Uint8Array {
+  const salt = new Uint8Array(SALT_LENGTH);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(salt);
+  } else {
+    for (let index = 0; index < SALT_LENGTH; index += 1) {
+      salt[index] = Math.floor(Math.random() * 256);
+    }
+  }
+  return salt;
+}
+
+function toHex(bytes: Uint8Array): string {
+  let out = "";
+  for (const byte of bytes) {
+    out += byte.toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
 export function isObfuscatedSecret(value: string | null | undefined): boolean {
-  return typeof value === "string" && value.startsWith(OBFUSCATION_PREFIX);
+  return (
+    typeof value === "string" &&
+    (value.startsWith(OBFUSCATION_PREFIX_V2) ||
+      value.startsWith(OBFUSCATION_PREFIX_V1))
+  );
 }
 
 /** Obfuscate a plaintext secret for local storage. Empty input stays empty. */
@@ -141,12 +167,14 @@ export function obfuscateSecret(secret: string): string {
     plain.set(body, 0);
     plain.set(checksumBytes(body), body.length);
 
-    const key = keystream(getDeviceKey(), plain.length);
-    const encrypted = new Uint8Array(plain.length);
+    const salt = createSalt();
+    const key = keystream(`${getDeviceKey()}:${toHex(salt)}`, plain.length);
+    const output = new Uint8Array(SALT_LENGTH + plain.length);
+    output.set(salt, 0);
     for (let index = 0; index < plain.length; index += 1) {
-      encrypted[index] = plain[index] ^ key[index];
+      output[SALT_LENGTH + index] = plain[index] ^ key[index];
     }
-    return `${OBFUSCATION_PREFIX}${toBase64(encrypted)}`;
+    return `${OBFUSCATION_PREFIX_V2}${toBase64(output)}`;
   } catch {
     return "";
   }
@@ -154,13 +182,26 @@ export function obfuscateSecret(secret: string): string {
 
 /**
  * Recover a stored secret. Returns an empty string when the value is missing,
- * uses a different device key, or fails its integrity check.
+ * not obfuscated, uses a different device key, or fails its integrity check.
  */
 export function revealSecret(stored: string | null | undefined): string {
-  if (!stored) return "";
-  if (!isObfuscatedSecret(stored)) return stored;
+  if (!stored || !isObfuscatedSecret(stored)) return "";
   try {
-    const encrypted = fromBase64(stored.slice(OBFUSCATION_PREFIX.length));
+    if (stored.startsWith(OBFUSCATION_PREFIX_V2)) {
+      const payload = fromBase64(stored.slice(OBFUSCATION_PREFIX_V2.length));
+      if (payload.length <= SALT_LENGTH + CHECKSUM_LENGTH) return "";
+      const salt = payload.subarray(0, SALT_LENGTH);
+      const encrypted = payload.subarray(SALT_LENGTH);
+      const key = keystream(`${getDeviceKey()}:${toHex(salt)}`, encrypted.length);
+      const plain = new Uint8Array(encrypted.length);
+      for (let index = 0; index < encrypted.length; index += 1) {
+        plain[index] = encrypted[index] ^ key[index];
+      }
+      if (!matchesChecksum(plain)) return "";
+      return new TextDecoder().decode(plain.subarray(0, plain.length - CHECKSUM_LENGTH));
+    }
+
+    const encrypted = fromBase64(stored.slice(OBFUSCATION_PREFIX_V1.length));
     const key = keystream(getDeviceKey(), encrypted.length);
     const plain = new Uint8Array(encrypted.length);
     for (let index = 0; index < encrypted.length; index += 1) {

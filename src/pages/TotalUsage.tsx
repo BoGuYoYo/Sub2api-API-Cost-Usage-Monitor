@@ -62,7 +62,6 @@ import {
 } from "../lib/usage-snapshots";
 import {
   BackupError,
-  copyBackupToClipboard,
   downloadBackup,
   importBackup,
 } from "../lib/backup";
@@ -633,7 +632,7 @@ async function fetchAccountData(account: Account): Promise<{
     const records = await requestWithAccountSession(stats.account, (context) =>
       fetchAccountRecentUsage(startDate, endDate, context)
     );
-    recordUsageForAccount(account.id, records.value);
+    recordUsageForAccount(account.id, records.value, syncDate);
   } catch {
     // The local totals are already saved; keep chart data as-is.
   }
@@ -659,19 +658,25 @@ export default function TotalUsage() {
   const [pageError, setPageError] = useState("");
   const [statusNote, setStatusNote] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [reloginAccount, setReloginAccount] = useState<Account | null>(null);
+  const [reloginTarget, setReloginTarget] = useState<Account | null>(null);
   const [reloginMode, setReloginMode] = useState<"relogin" | "enable-auto">("relogin");
   const [reloginOpen, setReloginOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const syncingRef = useRef(false);
+  const pendingSyncRef = useRef(false);
+  const syncGenerationRef = useRef(0);
 
   const refreshAccounts = useCallback(() => {
     setAccounts(loadAccounts());
   }, []);
 
   const loadUsage = useCallback(async (options: { background?: boolean } = {}) => {
-    if (syncingRef.current) return;
+    if (syncingRef.current) {
+      pendingSyncRef.current = true;
+      return;
+    }
     syncingRef.current = true;
+    const generation = ++syncGenerationRef.current;
     try {
       const enabled = getEnabledAccounts();
       if (!options.background) {
@@ -689,18 +694,22 @@ export default function TotalUsage() {
         enabled.map((account) => fetchAccountData(account))
       );
 
-      const nextRows = results.map((result, index) => {
+      // Build rows from the latest stored state so accounts removed/disabled
+      // while the sync was in flight do not flash back into totals.
+      const currentEnabledIds = new Set(getEnabledAccounts().map((item) => item.id));
+      const nextRows: AccountRow[] = [];
+
+      for (let index = 0; index < results.length; index += 1) {
+        const result = results[index];
         const account = enabled[index];
-        const snapshot = getAccountSnapshot(account.id);
-        const local = getLocalCumulative(snapshot);
-        const server = getServerCumulative(snapshot);
 
         if (result.status === "fulfilled") {
+          if (!currentEnabledIds.has(account.id)) continue;
           const { stats, account: syncedAccount, autoSignedIn, renewed } = result.value;
           const latest = getAccountSnapshot(account.id);
           const latestLocal = getLocalCumulative(latest);
           const latestServer = getServerCumulative(latest);
-          return {
+          nextRows.push({
             account: syncedAccount,
             status: "success" as const,
             totalTokens: latestLocal.totalTokens,
@@ -714,7 +723,8 @@ export default function TotalUsage() {
             lastResetAt: latest?.lastReset?.detectedAt,
             autoSignedIn,
             refreshed: renewed && !autoSignedIn,
-          };
+          });
+          continue;
         }
 
         const error =
@@ -722,11 +732,15 @@ export default function TotalUsage() {
             ? result.reason.message
             : t("dashboard.loadFailed");
         recordUsageError(account.id, error);
+        if (!currentEnabledIds.has(account.id)) continue;
 
+        const snapshot = getAccountSnapshot(account.id);
+        const local = getLocalCumulative(snapshot);
+        const server = getServerCumulative(snapshot);
         const hasData =
           snapshot !== null &&
           (local.totalTokens > 0 || Object.keys(snapshot.days).length > 0);
-        return {
+        nextRows.push({
           account,
           status: (hasData ? "offline" : "error") as "offline" | "error",
           error,
@@ -737,15 +751,21 @@ export default function TotalUsage() {
           serverRequests: server.totalRequests,
           serverCost: server.totalCost,
           lastResetAt: snapshot?.lastReset?.detectedAt,
-        };
-      });
+        });
+      }
 
-      setRows(nextRows);
-      refreshAccounts();
-      setLastUpdate(new Date());
+      if (generation === syncGenerationRef.current) {
+        setRows(nextRows);
+        refreshAccounts();
+        setLastUpdate(new Date());
+      }
     } finally {
       setLoading(false);
       syncingRef.current = false;
+      if (pendingSyncRef.current) {
+        pendingSyncRef.current = false;
+        void loadUsage({ background: true });
+      }
     }
   }, [refreshAccounts, t]);
 
@@ -813,13 +833,13 @@ export default function TotalUsage() {
         const message =
           err instanceof Error ? err.message : t("usage.reloginFailed");
         setPageError(message);
-        setReloginAccount(account);
+        setReloginTarget(account);
         setReloginMode("relogin");
         setReloginOpen(true);
       }
       return;
     }
-    setReloginAccount(account);
+    setReloginTarget(account);
     setReloginMode("relogin");
     setReloginOpen(true);
   }
@@ -828,7 +848,7 @@ export default function TotalUsage() {
     setPageError("");
     setStatusNote("");
     if (!account.autoRelogin || !hasStoredPassword(account)) {
-      setReloginAccount(account);
+      setReloginTarget(account);
       setReloginMode("enable-auto");
       setReloginOpen(true);
       return;
@@ -849,13 +869,7 @@ export default function TotalUsage() {
     setPageError("");
     try {
       downloadBackup();
-      void copyBackupToClipboard()
-        .then(() => {
-          setStatusNote(t("usage.backupDone"));
-        })
-        .catch(() => {
-          setStatusNote(t("usage.backupDoneNoClipboard"));
-        });
+      setStatusNote(t("usage.backupDone"));
     } catch (err: unknown) {
       setPageError(err instanceof Error ? err.message : t("usage.backupFailed"));
     }
@@ -1289,7 +1303,7 @@ export default function TotalUsage() {
       />
       <ReLoginModal
         open={reloginOpen}
-        account={reloginAccount}
+        account={reloginTarget}
         mode={reloginMode}
         onClose={() => setReloginOpen(false)}
         onDone={() => {
