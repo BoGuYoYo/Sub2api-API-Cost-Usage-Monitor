@@ -277,6 +277,60 @@ const syncWithinWindowAfterExpiry = syncAccountModelUsage(
 );
 check("expired carry-over clears after 30 days", syncWithinWindowAfterExpiry.rows[0]?.totalTokens, 120);
 
+console.log("non-30d all-time drop does not cause a later natural 30d roll-off to double count");
+syncAccountModelUsage(
+  "acc-30d-prune",
+  "all",
+  aggregateDashboardModelUsage(
+    [{ model: "deepseek-v4.1-flash", requests: 500, total_tokens: 5000, actual_cost: 5 }],
+    "Unknown model"
+  ),
+  "Unknown model",
+  { syncDate: syncDay1 }
+);
+syncAccountModelUsage(
+  "acc-30d-prune",
+  "30d",
+  aggregateDashboardModelUsage(
+    [{ model: "deepseek-v4.1-flash", requests: 400, total_tokens: 4000, actual_cost: 4 }],
+    "Unknown model"
+  ),
+  "Unknown model",
+  { syncDate: syncDay1 }
+);
+const allPruned = syncAccountModelUsage(
+  "acc-30d-prune",
+  "all",
+  aggregateDashboardModelUsage(
+    [{ model: "deepseek-v4.1-flash", requests: 410, total_tokens: 4100, actual_cost: 4.1 }],
+    "Unknown model"
+  ),
+  "Unknown model",
+  { syncDate: syncDay2 }
+);
+const rangeNoDropAfterPrune = syncAccountModelUsage(
+  "acc-30d-prune",
+  "30d",
+  aggregateDashboardModelUsage(
+    [{ model: "deepseek-v4.1-flash", requests: 410, total_tokens: 4100, actual_cost: 4.1 }],
+    "Unknown model"
+  ),
+  "Unknown model",
+  { syncDate: syncDay2, externalResetAt: allPruned.snapshot.lastReset?.detectedAt }
+);
+const rangeNaturalRollOff = syncAccountModelUsage(
+  "acc-30d-prune",
+  "30d",
+  aggregateDashboardModelUsage(
+    [{ model: "deepseek-v4.1-flash", requests: 350, total_tokens: 3500, actual_cost: 3.5 }],
+    "Unknown model"
+  ),
+  "Unknown model",
+  { syncDate: syncDay3, externalResetAt: allPruned.snapshot.lastReset?.detectedAt }
+);
+check("30d stays at live value when only older-than-30d history dropped", rangeNoDropAfterPrune.rows[0]?.totalTokens, 4100);
+check("next day natural 30d roll-off does not falsely create carry-over", rangeNaturalRollOff.rows[0]?.totalTokens, 3500);
+
 console.log("offline fallback keeps failed accounts in ranking and guards calendar day for today");
 syncAccountModelUsage(
   "acc-offline",

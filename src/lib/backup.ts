@@ -183,7 +183,12 @@ function mergeAccount(current: Account | undefined, incoming: Account): Account 
     createdAt: incoming.createdAt ?? new Date().toISOString(),
     updatedAt: incoming.updatedAt ?? new Date().toISOString(),
   };
-  if (!current) return normalized;
+  if (!current) {
+    if (!hasRecoverableSecret(normalized.password)) {
+      normalized.autoRelogin = false;
+    }
+    return normalized;
+  }
 
   const currentIsNewer = (current.updatedAt ?? "") > (normalized.updatedAt ?? "");
   const preferred = currentIsNewer ? { ...normalized, ...current } : normalized;

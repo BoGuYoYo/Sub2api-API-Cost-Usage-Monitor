@@ -198,6 +198,7 @@ export default function ModelRanking() {
       const results = await Promise.allSettled(
         accounts.map(async (account) => {
           const result = await requestWithAccountSession(account, async (context) => {
+            const syncDate = new Date();
             try {
               const models = await fetchAccountDashboardModelUsage(
                 bounds.startDate,
@@ -221,10 +222,12 @@ export default function ModelRanking() {
                   kind: "models" as const,
                   models,
                   allModels,
+                  syncDate,
                   truncated: false,
                 };
               }
 
+              const recordsSyncDate = new Date();
               const usage = await fetchAccountUsageRecords(
                 bounds.startDate,
                 bounds.endDate,
@@ -242,10 +245,12 @@ export default function ModelRanking() {
                 kind: "records" as const,
                 records: usage.records,
                 stats,
+                syncDate: recordsSyncDate,
                 truncated: usage.truncated,
               };
             } catch (error: unknown) {
               if (!(error instanceof ApiError) || error.status !== 404) throw error;
+              const recordsSyncDate = new Date();
               const usage = await fetchAccountUsageRecords(
                 bounds.startDate,
                 bounds.endDate,
@@ -263,6 +268,7 @@ export default function ModelRanking() {
                 kind: "records" as const,
                 records: usage.records,
                 stats,
+                syncDate: recordsSyncDate,
                 truncated: usage.truncated,
               };
             }
@@ -276,7 +282,7 @@ export default function ModelRanking() {
 
       if (requestGeneration !== generation.current) return;
 
-      const syncDate = new Date();
+      const completedAt = new Date();
       const rowGroups: ModelUsageRankingRow[][] = [];
       const nextFailures: AccountIssue[] = [];
       const nextOffline: AccountIssue[] = [];
@@ -306,14 +312,21 @@ export default function ModelRanking() {
               "all",
               allRows,
               unknownLabel,
-              { syncDate, externalResetAt }
+              {
+                syncDate: payload.syncDate,
+                externalResetAt,
+              }
             );
             const allResetAt = allSync.snapshot.lastReset?.detectedAt;
             if (allResetAt && (!externalResetAt || allResetAt > externalResetAt)) {
               externalResetAt = allResetAt;
             }
           } else if (payload.kind === "records" && payload.stats) {
-            const statsSync = syncAccountStats(account.id, payload.stats, syncDate);
+            const statsSync = syncAccountStats(
+              account.id,
+              payload.stats,
+              payload.syncDate
+            );
             const statsResetAt = statsSync.snapshot.lastReset?.detectedAt;
             if (
               statsResetAt &&
@@ -334,7 +347,7 @@ export default function ModelRanking() {
             fetchedRows,
             unknownLabel,
             {
-              syncDate,
+              syncDate: payload.syncDate,
               truncated: payload.truncated,
               externalResetAt,
             }
@@ -372,7 +385,7 @@ export default function ModelRanking() {
           account.id,
           range,
           unknownLabel,
-          syncDate
+          completedAt
         );
         if (offline) {
           rowGroups.push(offline.rows);
@@ -415,7 +428,7 @@ export default function ModelRanking() {
       setFailures(nextFailures);
       setResetAccounts(nextResets);
       setTruncatedAccounts(nextTruncated);
-      setLastUpdate(syncDate);
+      setLastUpdate(completedAt);
       setStale(false);
     } catch (error: unknown) {
       if (requestGeneration !== generation.current) return;

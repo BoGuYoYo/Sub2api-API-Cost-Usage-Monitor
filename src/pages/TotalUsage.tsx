@@ -805,7 +805,13 @@ export default function TotalUsage() {
   }
 
   function handleToggleEnabled(account: Account) {
-    setAccountEnabled(account.id, !account.enabled);
+    const enabled = !account.enabled;
+    setAccountEnabled(account.id, enabled);
+    if (!enabled) {
+      setRows((current) =>
+        current.filter((row) => row.account.id !== account.id)
+      );
+    }
     refreshAccounts();
     void loadUsage({ background: true });
   }
@@ -815,6 +821,9 @@ export default function TotalUsage() {
       return;
     }
     deleteAccount(account.id);
+    setRows((current) =>
+      current.filter((row) => row.account.id !== account.id)
+    );
     refreshAccounts();
     void loadUsage({ background: true });
   }
@@ -1223,7 +1232,9 @@ export default function TotalUsage() {
                     )
                   ) : (
                     <div className="shrink-0 text-right">
-                      <p className="text-[11px] text-white/30">{t("usage.notIncluded")}</p>
+                      <p className="text-[11px] text-white/30">
+                        {isEnabled ? t("usage.syncing") : t("usage.notIncluded")}
+                      </p>
                     </div>
                   )}
 

@@ -128,8 +128,9 @@ function normalizeAccount(item: Account): Account {
     ...item,
     password: storedPassword,
     // Accounts saved before automatic re-login existed keep it off until the
-    // user stores a password for them.
-    autoRelogin: item.autoRelogin === true && !!storedPassword,
+    // user stores a recoverable password for them.
+    autoRelogin:
+      item.autoRelogin === true && hasRecoverableSecret(storedPassword),
   };
 }
 
@@ -314,6 +315,7 @@ export async function enableAutoRelogin(
     lastAutoLoginAt: new Date().toISOString(),
   });
   if (!updated) throw new Error(t("error.sessionUpdateFailed"));
+  autoLoginCooldownUntil.delete(id);
   notifyAccountsChanged();
   return updated;
 }
@@ -346,6 +348,7 @@ export async function reloginAccount(
     autoRelogin: storedPassword.length > 0,
   });
   if (!updated) throw new Error(t("error.sessionUpdateFailed"));
+  autoLoginCooldownUntil.delete(id);
   if (!getActiveAccountId()) {
     setActiveAccountId(id);
     applyGlobalSession(updated);
@@ -357,6 +360,7 @@ export async function reloginAccount(
 
 /** Remove an account. If it was the active one, activate another account. */
 export function deleteAccount(id: string): void {
+  autoLoginCooldownUntil.delete(id);
   const accounts = loadAccounts().filter((account) => account.id !== id);
   persistAccounts(accounts);
   if (getActiveAccountId() === id) {
@@ -427,6 +431,7 @@ export function setAccountAutoRelogin(
   };
   accounts[index] = updated;
   persistAccounts(accounts);
+  autoLoginCooldownUntil.delete(id);
   notifyAccountsChanged();
   return updated;
 }
@@ -623,7 +628,6 @@ async function autoLoginWithPassword(
       lastAutoLoginAt: new Date().toISOString(),
     });
     if (!updated) throw new Error(t("error.sessionUpdateFailed"));
-    notifyAccountsChanged();
     return updated;
   });
 
@@ -670,19 +674,40 @@ export async function ensureAccountSession(
   } = options;
   const current = loadAccounts().find((item) => item.id === account.id) ?? account;
 
+  // Another concurrent caller or window may already have renewed this session
+  // after the caller captured `account`. Reuse it instead of forcing a second
+  // refresh or hitting the auto-login cooldown.
+  if (
+    current.accessToken !== account.accessToken &&
+    isSessionUsable(current, skewMs)
+  ) {
+    return current;
+  }
+
   if (!force && isSessionUsable(current, skewMs)) {
     return current;
   }
 
   const refreshed = await refreshAccountToken(current);
   if (refreshed?.accessToken) {
-    notifyAccountsChanged();
     return refreshed;
+  }
+
+  const latestAfterRefresh = loadAccounts().find((item) => item.id === account.id);
+  if (
+    latestAfterRefresh &&
+    latestAfterRefresh.accessToken !== account.accessToken &&
+    isSessionUsable(latestAfterRefresh, skewMs)
+  ) {
+    return latestAfterRefresh;
   }
 
   if (allowPassword) {
     try {
-      const signedIn = await autoLoginWithPassword(current, ignoreCooldown);
+      const signedIn = await autoLoginWithPassword(
+        latestAfterRefresh ?? current,
+        ignoreCooldown
+      );
       if (signedIn) return signedIn;
     } catch (error: unknown) {
       if (
@@ -743,7 +768,7 @@ export async function requestWithAccountSession<T>(
     };
   } catch (error: unknown) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    current = await ensureAccountSession(account, { force: true });
+    current = await ensureAccountSession(current, { force: true });
     return {
       value: await run(getAccountRequestContext(current)),
       account: current,

@@ -563,16 +563,24 @@ export function syncAccountModelUsage(
       incomingSum.requests < prevSum.requests ||
       incomingSum.cost < prevSum.cost;
 
-    if (
-      prevRange?.seeded &&
+    const unappliedReset =
+      Boolean(prevRange?.seeded) &&
       !truncated &&
-      candidateResetAt &&
-      candidateResetAt > prevRange.lastSyncAt &&
-      candidateResetAt > (lastAppliedResetAt ?? "") &&
-      serverDropped
-    ) {
+      Boolean(candidateResetAt) &&
+      candidateResetAt! > prevRange!.lastSyncAt &&
+      candidateResetAt! > (lastAppliedResetAt ?? "") &&
+      candidateResetAt! <= syncTimestamp;
+
+    if (unappliedReset && candidateResetAt) {
+      // Consume the reset on the first range sync sampled at or after it, even
+      // when this window did not drop, so a later natural window roll-off does
+      // not get mistaken for the same reset.
+      lastAppliedResetAt = candidateResetAt;
+    }
+
+    if (unappliedReset && serverDropped && candidateResetAt) {
       const preserved: WindowCarryOver["models"] = {};
-      for (const [key, entry] of Object.entries(prevRange.models)) {
+      for (const [key, entry] of Object.entries(prevRange!.models)) {
         if (!hasAnyUsage(entry.local)) continue;
         preserved[key] = {
           model: entry.model,
@@ -591,7 +599,6 @@ export function syncAccountModelUsage(
             resetAt: candidateResetAt,
             models: preserved,
           };
-          lastAppliedResetAt = candidateResetAt;
         }
       }
     }

@@ -240,7 +240,7 @@ console.log("a backup restores accounts and merges usage history without shrinki
 (globalThis as unknown as { window: { dispatchEvent: () => boolean } }).window = {
   dispatchEvent: () => true,
 };
-const { loadAccounts } = await import("../src/lib/accounts.ts");
+const { loadAccounts, hasUnreadablePassword } = await import("../src/lib/accounts.ts");
 const { importBackup, createBackup } = await import("../src/lib/backup.ts");
 const { getAccountModelSnapshot } = await import("../src/lib/model-snapshots.ts");
 
@@ -352,6 +352,36 @@ check(
   getAccountModelSnapshot("acc-backup")?.ranges.all?.models["gpt-4o"]?.local.totalTokens,
   9000
 );
+
+console.log("importing a foreign backup onto a machine with existing accounts disables auto-relogin for unreadable passwords");
+storage.setItem("sub2api_device_key", "foreign-source-key");
+const foreignSealed = obfuscateSecret("foreign-secret");
+storage.clear();
+storage.setItem("sub2api_device_key", "local-existing-key");
+storage.setItem("sub2api_accounts_v3", JSON.stringify([localAccount]));
+const foreignBackupJson = JSON.stringify({
+  app: "sub2api-api-cost-usage-monitor",
+  version: 3,
+  exportedAt: "2026-01-06T00:00:00.000Z",
+  deviceKey: "foreign-source-key",
+  accounts: [
+    {
+      ...localAccount,
+      id: "acc-foreign",
+      name: "Foreign account",
+      username: "foreign@example.com",
+      password: foreignSealed,
+      autoRelogin: true,
+    },
+  ],
+  snapshots: {},
+});
+const foreignSummary = importBackup(foreignBackupJson);
+const importedForeign = loadAccounts().find((item) => item.id === "acc-foreign");
+check("foreign account added", foreignSummary.accountsAdded, 1);
+check("foreign password counted as unavailable", foreignSummary.passwordsUnavailable, 1);
+check("unreadable password still flagged for warning badge", importedForeign ? hasUnreadablePassword(importedForeign) : false, true);
+check("auto-relogin disabled when password cannot be read", importedForeign?.autoRelogin, false);
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
 if (failures > 0) {

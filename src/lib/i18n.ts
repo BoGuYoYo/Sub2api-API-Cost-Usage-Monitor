@@ -313,6 +313,7 @@ const MESSAGES = {
     zh: "中转站上报 {tokens} tokens · {requests} 次请求 · {cost}",
   },
   "usage.notIncluded": { en: "Not included", zh: "未纳入统计" },
+  "usage.syncing": { en: "Syncing…", zh: "同步中…" },
   "usage.switchTo": { en: "Switch to this account", zh: "切换到此账户" },
   "usage.keyWithPassword": {
     en: "Sign in again with the saved password (or turn it off)",
