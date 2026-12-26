@@ -28,6 +28,7 @@ import {
   getUsageRecordTokens,
 } from "../lib/model-usage";
 import { openFloatingWidget } from "../lib/windows";
+import { isDesktopPlatform } from "../lib/platform";
 import { formatClock, formatCompactNumber, formatCurrency, formatDateKey, formatDateTime } from "../lib/format";
 import { useI18n } from "../lib/use-i18n";
 
@@ -94,19 +95,19 @@ interface StatCardProps {
 
 function StatCard({ icon, label, value, sublabel }: StatCardProps) {
   return (
-    <div className="group rounded-2xl border border-white/[0.10] bg-white/[0.06] p-5 backdrop-blur-xl transition-all duration-300 hover:scale-[1.02] hover:bg-white/[0.10]">
-      <div className="mb-3 flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white/60 transition-all group-hover:bg-white/15 group-hover:text-white/80">
+    <div className="group rounded-2xl border border-white/[0.10] bg-white/[0.06] p-3.5 backdrop-blur-xl transition-all duration-300 sm:p-5 md:hover:scale-[1.02] md:hover:bg-white/[0.10]">
+      <div className="mb-2.5 flex items-center gap-2 sm:mb-3 sm:gap-3">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white/60 transition-all group-hover:bg-white/15 group-hover:text-white/80 sm:h-9 sm:w-9">
           {icon}
         </div>
-        <span className="text-xs font-medium uppercase tracking-wider text-white/40">
+        <span className="min-w-0 text-[10px] font-medium uppercase leading-tight tracking-wider text-white/45 sm:text-xs">
           {label}
         </span>
       </div>
-      <p className="text-2xl font-light tracking-tight text-white/90">
+      <p className="truncate text-xl font-light tracking-tight tabular-nums text-white/90 sm:text-2xl">
         {value}
       </p>
-      {sublabel && <p className="mt-1 text-xs text-white/30">{sublabel}</p>}
+      {sublabel && <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-white/35 sm:text-xs">{sublabel}</p>}
     </div>
   );
 }
@@ -121,8 +122,8 @@ function RecentUsage({ records, loading }: RecentUsageProps) {
 
   return (
     <section className="overflow-hidden rounded-2xl border border-white/[0.10] bg-white/[0.06] backdrop-blur-xl">
-      <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/60">
             <Activity size={16} />
           </div>
@@ -149,13 +150,13 @@ function RecentUsage({ records, loading }: RecentUsageProps) {
             return (
               <div
                 key={`${record.id}-${index}`}
-                className="flex min-h-16 items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.04]"
+                className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.04] active:bg-white/[0.06] sm:px-5"
               >
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/55">
                   <Zap size={15} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-white/80" title={model}>
+                  <p className="truncate text-sm font-medium text-white/85" title={model}>
                     {model}
                   </p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-white/35">
@@ -164,10 +165,10 @@ function RecentUsage({ records, loading }: RecentUsageProps) {
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-sm font-medium tabular-nums text-white/75">
+                  <p className="text-sm font-medium tabular-nums text-white/80">
                     {formatCost(actualCost)}
                   </p>
-                  <p className="text-[11px] tabular-nums text-white/35">
+                  <p className="text-[11px] tabular-nums text-white/40">
                     {t("usage.tokensValue", { value: formatNumber(getUsageRecordTokens(record)) })}
                   </p>
                 </div>
@@ -233,15 +234,15 @@ function AccountSwitcher({
         aria-label={t("dashboard.switchAccount")}
         title={t("dashboard.switchAccount")}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs font-medium text-white/55 transition-all hover:bg-white/10 hover:text-white/85"
+        className="flex min-h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.07] px-3 py-2 text-xs font-medium text-white/75 transition-all hover:bg-white/10 hover:text-white/90 active:bg-white/15 sm:min-h-0 sm:border-transparent sm:bg-white/5 sm:text-white/55"
       >
         <span className="max-w-[140px] truncate">{currentName}</span>
-        <ChevronDown size={13} />
+        <ChevronDown size={13} className="shrink-0" />
       </button>
       {open && (
         <div
           role="listbox"
-          className="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-2xl border border-white/[0.12] bg-[#221f45]/95 shadow-2xl backdrop-blur-xl"
+          className="absolute right-0 top-full z-30 mt-2 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#221f45]/95 shadow-2xl backdrop-blur-xl"
         >
           {accounts.map((account) => (
             <button
@@ -253,10 +254,16 @@ function AccountSwitcher({
                 setOpen(false);
                 onSwitch(account.id);
               }}
-              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white/90"
+              className={`flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-white/[0.07] hover:text-white/90 ${
+                account.id === currentId
+                  ? "bg-white/[0.08] text-white"
+                  : "text-white/70"
+              }`}
             >
               <span className="min-w-0 flex-1 truncate">{account.name}</span>
-              <span className="shrink-0 text-[10px] text-white/35">{account.username}</span>
+              <span className="max-w-[90px] shrink-0 truncate text-[10px] text-white/35">
+                {account.username}
+              </span>
             </button>
           ))}
         </div>
@@ -436,15 +443,17 @@ export default function Dashboard() {
     }
   }
 
+  const showDesktopWidget = isDesktopPlatform();
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-light tracking-wide text-white/90">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-light tracking-wide text-white/90 sm:text-xl">
             {t("dashboard.title")}
           </h1>
           {lastUpdate && (
-            <p className="mt-0.5 text-[10px] text-white/30">
+            <p className="mt-0.5 text-[10px] text-white/35">
               {t("dashboard.updatedAt", { time: formatClock(lastUpdate) })}
             </p>
           )}
@@ -456,24 +465,26 @@ export default function Dashboard() {
             accounts={accountList}
             onSwitch={(id) => void handleSwitchAccount(id)}
           />
-          <button
-            type="button"
-            aria-label={t("dashboard.openWidget")}
-            title={t("dashboard.widget")}
-            onClick={handleOpenWidget}
-            className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs font-medium text-white/55 transition-all hover:bg-white/10 hover:text-white/85"
-          >
-            <Monitor size={14} />
-            <span>{t("dashboard.widget")}</span>
-          </button>
+          {showDesktopWidget && (
+            <button
+              type="button"
+              aria-label={t("dashboard.openWidget")}
+              title={t("dashboard.widget")}
+              onClick={handleOpenWidget}
+              className="hidden items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs font-medium text-white/55 transition-all hover:bg-white/10 hover:text-white/85 md:flex"
+            >
+              <Monitor size={14} />
+              <span>{t("dashboard.widget")}</span>
+            </button>
+          )}
           <button
             type="button"
             aria-label={t("dashboard.refresh")}
             title={t("dashboard.refresh")}
             onClick={fetchData}
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/5 text-white/40 transition-all hover:bg-white/10 hover:text-white/70"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.07] text-white/55 transition-all hover:bg-white/10 hover:text-white/80 active:bg-white/15 sm:h-8 sm:w-8 sm:border-transparent sm:bg-white/5 sm:text-white/40"
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={14} className={recentLoading ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
@@ -493,7 +504,7 @@ export default function Dashboard() {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard
           icon={<DollarSign size={18} />}
           label={t("dashboard.todaySpend")}

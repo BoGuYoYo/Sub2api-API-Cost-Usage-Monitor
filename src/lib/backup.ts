@@ -96,9 +96,67 @@ export function downloadBackup(): void {
   URL.revokeObjectURL(url);
 }
 
-/** Copy the backup JSON to the clipboard (small data sets, mouse-free path). */
+/**
+ * Prefer native Web Share (when supported on mobile) so Android users can save
+ * or send the backup file directly, falling back to browser download.
+ */
+export async function shareOrDownloadBackup(): Promise<"shared" | "downloaded" | "cancelled"> {
+  const backup = createBackup();
+  const json = backupToJson(backup);
+  const fileName = backupFileName(backup);
+
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      if (typeof File === "function") {
+        const file = new File([json], fileName, { type: "application/json" });
+        if (
+          typeof navigator.canShare === "function" &&
+          navigator.canShare({ files: [file] })
+        ) {
+          await navigator.share({ title: fileName, files: [file] });
+          return "shared";
+        }
+      }
+      await navigator.share({ title: fileName, text: json });
+      return "shared";
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return "cancelled";
+      }
+      // Fall through to browser download when Web Share is unavailable/blocked.
+    }
+  }
+
+  downloadBackup();
+  return "downloaded";
+}
+
+/** Copy the backup JSON to the clipboard with an Android WebView fallback. */
 export async function copyBackupToClipboard(): Promise<void> {
-  await navigator.clipboard.writeText(backupToJson());
+  const text = backupToJson();
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall through to textarea copy fallback for non-HTTPS WebViews.
+    }
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "true");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  textarea.style.pointerEvents = "none";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) {
+    throw new BackupError(t("usage.backupFailed"));
+  }
 }
 
 export class BackupError extends Error {

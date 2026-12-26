@@ -1,11 +1,22 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import TitleBar from "../components/TitleBar";
+import { MobileBottomNav, MobileHeader } from "../components/MobileNav";
 import Dashboard from "../pages/Dashboard";
 import TotalUsage from "../pages/TotalUsage";
 import ModelRanking from "../pages/ModelRanking";
+import { isDesktopPlatform } from "../lib/platform";
 
 export default function DashboardLayout() {
+  const showDesktopTitleBar = isDesktopPlatform();
+  const location = useLocation();
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden">
       {/* Background gradient */}
@@ -14,15 +25,23 @@ export default function DashboardLayout() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(255,94,247,0.12),transparent_50%)]" />
       </div>
 
-      {/* Title bar */}
-      <div className="relative z-30">
-        <TitleBar />
-      </div>
+      {/* Desktop custom window title bar */}
+      {showDesktopTitleBar && (
+        <div className="relative z-30">
+          <TitleBar />
+        </div>
+      )}
+
+      {/* Mobile compact header */}
+      <MobileHeader />
 
       {/* Sidebar + Content */}
-      <div className="relative z-20 flex flex-1 overflow-hidden">
+      <div className="relative z-20 flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
-        <main className="flex-1 overflow-y-auto p-6">
+        <main
+          ref={mainRef}
+          className="mobile-scroll min-w-0 flex-1 overflow-y-auto px-4 py-4 md:p-6"
+        >
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/total-usage" element={<TotalUsage />} />
@@ -32,6 +51,8 @@ export default function DashboardLayout() {
         </main>
       </div>
 
+      {/* Mobile bottom tab navigation */}
+      <MobileBottomNav />
     </div>
   );
 }

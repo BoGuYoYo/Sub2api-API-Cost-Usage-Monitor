@@ -11,6 +11,9 @@
     "verify:ranking": "node --experimental-strip-types scripts/verify-model-ranking.ts",
     "verify:i18n": "node --experimental-strip-types scripts/verify-i18n.ts",
     "check:backup": "node --experimental-strip-types scripts/check-backup-file.ts",
+    "android:init": "tauri android init --ci && node scripts/patch-android-project.mjs",
+    "android:patch": "node scripts/patch-android-project.mjs",
+    "android:build": "tauri android build --apk --target aarch64",
     "tauri": "tauri"
   },
   "devDependencies": {

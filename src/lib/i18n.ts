@@ -20,6 +20,8 @@ const MESSAGES = {
   "nav.dashboard": { en: "Dashboard", zh: "概览" },
   "nav.totalUsage": { en: "Total Usage", zh: "总用量" },
   "nav.modelRanking": { en: "Model Usage Ranking", zh: "模型使用排行" },
+  "nav.modelRankingShort": { en: "Ranking", zh: "模型排行" },
+  "nav.primaryNav": { en: "Primary navigation", zh: "主导航" },
   "nav.language": { en: "Language", zh: "语言" },
   "nav.languageHint": { en: "Switch language", zh: "切换语言" },
 
@@ -199,6 +201,7 @@ const MESSAGES = {
   "usage.addAccount": { en: "Add Account", zh: "添加账户" },
   "usage.refresh": { en: "Refresh total usage", zh: "刷新总用量" },
   "usage.backup": { en: "Backup", zh: "备份" },
+  "usage.backupAndRestore": { en: "Backup / Restore", zh: "备份 / 恢复" },
   "usage.backupTitle": {
     en: "Download a JSON backup of accounts and local usage history",
     zh: "下载包含账户与本地用量历史的 JSON 备份",
@@ -530,6 +533,46 @@ const MESSAGES = {
     en: "That backup has no accounts or usage data.",
     zh: "该备份里没有账户或用量数据。",
   },
+  "backup.modalTitle": { en: "Backup & Restore", zh: "备份与恢复" },
+  "backup.modalDescription": {
+    en: "Export accounts and local usage history as JSON, or merge a backup from desktop or another phone.",
+    zh: "将账户与本地用量历史导出为 JSON，或从电脑端 / 另一台手机的备份合并恢复。",
+  },
+  "backup.exportSection": { en: "Export backup", zh: "导出备份" },
+  "backup.copyJson": { en: "Copy JSON", zh: "复制 JSON" },
+  "backup.downloadFile": { en: "Save / Share file", zh: "保存 / 分享文件" },
+  "backup.copied": {
+    en: "Backup JSON copied to clipboard.",
+    zh: "备份 JSON 已复制到剪贴板。",
+  },
+  "backup.shared": {
+    en: "Backup shared.",
+    zh: "备份已分享。",
+  },
+  "backup.importSection": { en: "Restore backup", zh: "恢复备份" },
+  "backup.chooseFile": { en: "Choose JSON file", zh: "选择 JSON 文件" },
+  "backup.pasteLabel": {
+    en: "Or paste backup JSON",
+    zh: "或直接粘贴备份 JSON",
+  },
+  "backup.pastePlaceholder": {
+    en: "Paste the contents of sub2api-monitor-backup-*.json here...",
+    zh: "在此粘贴 sub2api-monitor-backup-*.json 的内容…",
+  },
+  "backup.pasteFromClipboard": { en: "Paste", zh: "粘贴" },
+  "backup.restoreFromText": { en: "Restore JSON", zh: "从文本恢复" },
+  "backup.emptyPaste": {
+    en: "Paste a backup JSON first.",
+    zh: "请先粘贴备份 JSON 内容。",
+  },
+  "backup.clipboardDenied": {
+    en: "Unable to read clipboard. Long-press the box to paste manually.",
+    zh: "无法读取剪贴板，请长按输入框手动粘贴。",
+  },
+  "confirm.deleteTitle": { en: "Delete account", zh: "删除账户" },
+  "confirm.deleteAction": { en: "Delete", zh: "确认删除" },
+  "confirm.forgetTitle": { en: "Disable automatic sign-in", zh: "关闭自动登录" },
+  "confirm.forgetAction": { en: "Forget password", zh: "忘记密码" },
 } as const;
 
 export type MessageKey = keyof typeof MESSAGES;

@@ -92,17 +92,17 @@ function SummaryCard({
   sublabel?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/[0.10] bg-white/[0.06] p-4 backdrop-blur-xl">
-      <div className="flex items-center gap-2 text-white/40">
+    <div className="rounded-2xl border border-white/[0.10] bg-white/[0.06] p-3.5 backdrop-blur-xl sm:p-4">
+      <div className="flex items-center gap-2 text-white/45">
         {icon}
-        <span className="text-[10px] font-medium uppercase tracking-wider">
+        <span className="truncate text-[10px] font-medium uppercase tracking-wider">
           {label}
         </span>
       </div>
-      <p className="mt-2 text-2xl font-light tabular-nums text-white/90">
+      <p className="mt-2 truncate text-xl font-light tabular-nums text-white/90 sm:text-2xl">
         {value}
       </p>
-      {sublabel && <p className="mt-1 text-[11px] text-white/35">{sublabel}</p>}
+      {sublabel && <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-white/35">{sublabel}</p>}
     </div>
   );
 }
@@ -508,45 +508,66 @@ export default function ModelRanking() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-light tracking-wide text-white/90">
-            {t("ranking.title")}
-          </h1>
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2 sm:block">
+            <h1 className="text-lg font-light tracking-wide text-white/90 sm:text-xl">
+              {t("ranking.title")}
+            </h1>
+            <button
+              type="button"
+              aria-label={t("ranking.refresh")}
+              title={t("ranking.refresh")}
+              disabled={refreshing}
+              onClick={() => void loadUsage()}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.07] text-white/55 transition-colors hover:bg-white/10 hover:text-white/80 disabled:cursor-wait disabled:opacity-50 sm:hidden"
+            >
+              <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+            </button>
+          </div>
           <p className="mt-1 max-w-xl text-xs text-white/40">
             {t("ranking.subtitle")}
           </p>
           {lastUpdate && (
-            <p className="mt-1 text-[10px] text-white/30">
+            <p className="mt-1 text-[10px] text-white/35">
               {t("dashboard.updatedAt", { time: formatClock(lastUpdate) })}
             </p>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="sr-only" htmlFor="model-ranking-range">
-            {t("ranking.range")}
-          </label>
-          <select
-            id="model-ranking-range"
-            value={range}
-            onChange={(event) => setRange(event.target.value as UsageRange)}
-            className="h-9 rounded-xl border border-white/[0.10] bg-[#272447] px-3 text-xs text-white/80 outline-none transition-colors hover:bg-[#302b57] focus:border-white/25"
+          <div
+            role="group"
+            aria-label={t("ranking.range")}
+            className="grid flex-1 grid-cols-4 gap-1 rounded-xl border border-white/[0.08] bg-white/[0.05] p-1 sm:flex sm:flex-none"
           >
-            {rangeOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {t(option.labelKey)}
-              </option>
-            ))}
-          </select>
+            {rangeOptions.map((option) => {
+              const isActive = option.id === range;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setRange(option.id)}
+                  className={`rounded-lg px-2 py-1.5 text-center text-[11px] font-medium transition-colors sm:px-3 sm:text-xs ${
+                    isActive
+                      ? "bg-white/15 text-white"
+                      : "text-white/45 hover:bg-white/[0.06] hover:text-white/80"
+                  }`}
+                >
+                  {t(option.labelKey)}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             aria-label={t("ranking.refresh")}
             title={t("ranking.refresh")}
             disabled={refreshing}
             onClick={() => void loadUsage()}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 text-white/45 transition-colors hover:bg-white/10 hover:text-white/80 disabled:cursor-wait disabled:opacity-50"
+            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5 text-white/45 transition-colors hover:bg-white/10 hover:text-white/80 disabled:cursor-wait disabled:opacity-50 sm:flex"
           >
             <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
           </button>
@@ -714,16 +735,16 @@ export default function ModelRanking() {
           )}
 
           <section className="overflow-hidden rounded-2xl border border-white/[0.10] bg-white/[0.06] backdrop-blur-xl">
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/60">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5 sm:px-5 sm:py-4">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/60">
                   <Trophy size={16} />
                 </div>
-                <div>
-                  <h2 className="text-sm font-medium tracking-wide text-white/80">
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-medium tracking-wide text-white/80">
                     {t("ranking.tableTitle")}
                   </h2>
-                  <p className="mt-0.5 text-[10px] text-white/30">
+                  <p className="mt-0.5 truncate text-[10px] text-white/35">
                     {offlineCount > 0
                       ? t("ranking.loadedWithOffline", {
                           live: liveCount,
@@ -737,7 +758,7 @@ export default function ModelRanking() {
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] uppercase tracking-wider text-white/30">
+              <span className="shrink-0 text-[10px] uppercase tracking-wider text-white/30">
                 {t("ranking.sortedByTokens")}
               </span>
             </div>
@@ -759,82 +780,148 @@ export default function ModelRanking() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-[500px] w-full border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-white/30">
-                      <th className="w-10 px-3 py-3 font-medium">
-                        {t("ranking.rank")}
-                      </th>
-                      <th className="min-w-[150px] px-2 py-3 font-medium">
-                        {t("ranking.model")}
-                      </th>
-                      <th className="w-[4.5rem] px-2 py-3 text-right font-medium">
-                        {t("ranking.tokens")}
-                      </th>
-                      <th className="w-14 px-2 py-3 text-right font-medium">
-                        {t("ranking.requests")}
-                      </th>
-                      <th className="w-[4.75rem] px-2 py-3 text-right font-medium">
-                        {t("ranking.cost")}
-                      </th>
-                      <th className="w-16 px-3 py-3 text-right font-medium">
-                        {t("ranking.share")}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
-                    {rows.map((row, index) => (
-                      <tr
-                        key={row.isUnknown ? "__unknown_model__" : row.model}
-                        className="group transition-colors hover:bg-white/[0.04]"
-                      >
-                        <td className="px-3 py-3">
-                          <span
-                            className={`flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-medium ${
-                              index === 0
-                                ? "bg-amber-300/15 text-amber-200"
-                                : index === 1
-                                  ? "bg-slate-200/10 text-slate-200/75"
-                                  : index === 2
-                                    ? "bg-orange-300/10 text-orange-200/70"
-                                    : "bg-white/[0.05] text-white/35"
-                            }`}
-                          >
-                            {index + 1}
-                          </span>
-                        </td>
-                        <td className="px-2 py-3">
-                          <p
-                            className="truncate text-xs font-medium text-white/80"
-                            title={row.model}
-                          >
-                            {row.model}
-                          </p>
-                          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+              <>
+                {/* Mobile card list (zero horizontal overflow) */}
+                <div className="divide-y divide-white/[0.06] md:hidden">
+                  {rows.map((row, index) => (
+                    <div
+                      key={row.isUnknown ? "__unknown_model__" : row.model}
+                      className="space-y-2.5 px-4 py-3.5"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-medium ${
+                            index === 0
+                              ? "bg-amber-300/15 text-amber-200"
+                              : index === 1
+                                ? "bg-slate-200/10 text-slate-200/75"
+                                : index === 2
+                                  ? "bg-orange-300/10 text-orange-200/70"
+                                  : "bg-white/[0.05] text-white/40"
+                          }`}
+                        >
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="break-all text-xs font-medium leading-4 text-white/85">
+                              {row.model}
+                            </p>
+                            <span className="shrink-0 text-[11px] font-medium tabular-nums text-violet-200/80">
+                              {formatPercent(row.share)}
+                            </span>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                             <div
-                              className="h-full rounded-full bg-gradient-to-r from-violet-400/70 to-fuchsia-300/60"
+                              className="h-full rounded-full bg-gradient-to-r from-violet-400/75 to-fuchsia-300/65"
                               style={{ width: `${Math.min(100, row.share)}%` }}
                             />
                           </div>
-                        </td>
-                        <td className="px-2 py-3 text-right text-xs font-medium tabular-nums text-white/75">
-                          {formatCompactNumber(row.totalTokens)}
-                        </td>
-                        <td className="px-2 py-3 text-right text-xs tabular-nums text-white/50">
-                          {formatCompactNumber(row.requests)}
-                        </td>
-                        <td className="px-2 py-3 text-right text-xs tabular-nums text-white/50">
-                          {formatCurrency(row.cost)}
-                        </td>
-                        <td className="px-3 py-3 text-right text-xs tabular-nums text-white/45">
-                          {formatPercent(row.share)}
-                        </td>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 rounded-xl bg-white/[0.03] px-3 py-2 text-center">
+                        <div>
+                          <p className="text-[10px] text-white/35">{t("ranking.tokens")}</p>
+                          <p className="mt-0.5 text-xs font-medium tabular-nums text-white/85">
+                            {formatCompactNumber(row.totalTokens)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-white/35">{t("ranking.requests")}</p>
+                          <p className="mt-0.5 text-xs tabular-nums text-white/70">
+                            {formatCompactNumber(row.requests)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-white/35">{t("ranking.cost")}</p>
+                          <p className="mt-0.5 text-xs tabular-nums text-white/70">
+                            {formatCurrency(row.cost)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="min-w-[500px] w-full border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-white/30">
+                        <th className="w-10 px-3 py-3 font-medium">
+                          {t("ranking.rank")}
+                        </th>
+                        <th className="min-w-[150px] px-2 py-3 font-medium">
+                          {t("ranking.model")}
+                        </th>
+                        <th className="w-[4.5rem] px-2 py-3 text-right font-medium">
+                          {t("ranking.tokens")}
+                        </th>
+                        <th className="w-14 px-2 py-3 text-right font-medium">
+                          {t("ranking.requests")}
+                        </th>
+                        <th className="w-[4.75rem] px-2 py-3 text-right font-medium">
+                          {t("ranking.cost")}
+                        </th>
+                        <th className="w-16 px-3 py-3 text-right font-medium">
+                          {t("ranking.share")}
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06]">
+                      {rows.map((row, index) => (
+                        <tr
+                          key={row.isUnknown ? "__unknown_model__" : row.model}
+                          className="group transition-colors hover:bg-white/[0.04]"
+                        >
+                          <td className="px-3 py-3">
+                            <span
+                              className={`flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-medium ${
+                                index === 0
+                                  ? "bg-amber-300/15 text-amber-200"
+                                  : index === 1
+                                    ? "bg-slate-200/10 text-slate-200/75"
+                                    : index === 2
+                                      ? "bg-orange-300/10 text-orange-200/70"
+                                      : "bg-white/[0.05] text-white/35"
+                              }`}
+                            >
+                              {index + 1}
+                            </span>
+                          </td>
+                          <td className="px-2 py-3">
+                            <p
+                              className="truncate text-xs font-medium text-white/80"
+                              title={row.model}
+                            >
+                              {row.model}
+                            </p>
+                            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-violet-400/70 to-fuchsia-300/60"
+                                style={{ width: `${Math.min(100, row.share)}%` }}
+                              />
+                            </div>
+                          </td>
+                          <td className="px-2 py-3 text-right text-xs font-medium tabular-nums text-white/75">
+                            {formatCompactNumber(row.totalTokens)}
+                          </td>
+                          <td className="px-2 py-3 text-right text-xs tabular-nums text-white/50">
+                            {formatCompactNumber(row.requests)}
+                          </td>
+                          <td className="px-2 py-3 text-right text-xs tabular-nums text-white/50">
+                            {formatCurrency(row.cost)}
+                          </td>
+                          <td className="px-3 py-3 text-right text-xs tabular-nums text-white/45">
+                            {formatPercent(row.share)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
 

@@ -15,7 +15,7 @@ export default function Sidebar() {
   const { t, locale, setLocale } = useI18n();
 
   return (
-    <nav className="flex h-full w-56 flex-col border-r border-white/[0.08] bg-white/[0.03] backdrop-blur-xl">
+    <nav className="hidden h-full w-56 shrink-0 flex-col border-r border-white/[0.08] bg-white/[0.03] backdrop-blur-xl md:flex">
       {/* App branding */}
       <div className="flex h-9 shrink-0 items-center px-4 border-b border-white/[0.06]">
         <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-white/40">

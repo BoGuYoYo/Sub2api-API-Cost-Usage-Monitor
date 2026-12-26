@@ -16,6 +16,8 @@ pub fn run() {
                     window.app_handle().exit(0);
                 }
             }
+            #[cfg(not(desktop))]
+            let _ = (window, event);
         })
         .setup(|app| {
             if cfg!(debug_assertions) {

@@ -14,6 +14,45 @@ Grab a package from the [latest release](https://github.com/BoGuYoYo/Sub2api-API
 
 Windows needs the WebView2 runtime, which ships with Windows 10/11.
 
+## Android Mobile App
+
+This repository builds an **Android APK** from the exact same Tauri v2 codebase, sharing all
+multi-account, local-history, reset-protection, model-ranking, and JSON backup/restore features
+without browser CORS issues:
+
+- Responsive mobile UI with a compact top language bar, bottom tab navigation, touch-friendly cards,
+  and mobile-first bottom sheets (desktop-only window controls and floating widget are hidden automatically).
+- **Backup & Restore on Android**: tap **Backup / Restore** on the Total Usage page to copy/paste
+  the backup JSON directly (handy for migrating from Desktop via chat/notes) or save/share/import a
+  `.json` file.
+
+### Building an APK via GitHub Actions (no local Android SDK needed)
+
+Push to `main`, push a `v*` tag, or trigger **Actions → Build Android APK → Run workflow**:
+
+1. The workflow initializes the Tauri Android project, applies Android patches (`scripts/patch-android-project.mjs`
+   for HTTP relay support, dark launch backdrop, and edge-to-edge/keyboard insets), compiles the release APK,
+   and signs it so it can be installed directly on Android phones.
+2. Download the signed `API-Monitor-v*-android-*.apk` from the workflow run's **Artifacts** (or from the
+   GitHub Release when pushing a `v*` tag).
+3. **Optional — persistent signing key for in-place upgrades**: without extra secrets, CI signs each build
+   with a fresh self-signed key (installable, but upgrading later requires uninstalling first or keeping a
+   backup). To keep the same signing certificate across releases, add these repository secrets under
+   **Settings → Secrets and variables → Actions**:
+   - `ANDROID_KEYSTORE_BASE64`: base64-encoded `.jks` / `.keystore` file
+   - `ANDROID_KEY_ALIAS`: key alias inside the keystore
+   - `ANDROID_STORE_PASSWORD`: keystore password
+   - `ANDROID_KEY_PASSWORD`: key password (optional if identical to store password)
+
+### Building Android locally (optional)
+
+If you have Android SDK (API 36), NDK r27, JDK 17, and `rustup target add aarch64-linux-android`:
+
+```text
+npm run android:init
+npm run android:build
+```
+
 ## Features
 
 - **English and 中文 UI** — switch with the language selector at the bottom of the sidebar; the
